@@ -1,0 +1,119 @@
+from contextlib import contextmanager
+from decimal import Decimal
+from unittest.mock import Mock
+
+import pytest
+
+from procurement_poc.exceptions import AuthorizationError, ValidationError
+from procurement_poc.models.requisition import RequisitionDraft, RequisitionItem
+from procurement_poc.models.user import Requester
+from procurement_poc.services.requisition_service import RequisitionService
+
+
+class FakeDatabase:
+    def __init__(self) -> None:
+        self.connection = object()
+        self.was_committed = False
+        self.was_rolled_back = False
+
+    @contextmanager
+    def transaction(self):
+        try:
+            yield self.connection
+            self.was_committed = True
+        except Exception:
+            self.was_rolled_back = True
+            raise
+
+    @contextmanager
+    def connect(self):
+        yield self.connection
+
+
+def make_draft() -> RequisitionDraft:
+    return RequisitionDraft(
+        justification="Replace a damaged laptop",
+        items=(
+            RequisitionItem(
+                item_name="Laptop",
+                quantity=Decimal("1"),
+                estimated_unit_price=Decimal("1250.00"),
+            ),
+        ),
+    )
+
+
+def make_service(
+    requester: Requester | None,
+    manager_ids: list[int],
+) -> tuple[RequisitionService, FakeDatabase, Mock, Mock, Mock]:
+    database = FakeDatabase()
+    users = Mock()
+    users.get_active_requester.return_value = requester
+    users.list_active_manager_ids.return_value = manager_ids
+    requisitions = Mock()
+    requisitions.create.return_value = 41
+    audit_logs = Mock()
+    notifications = Mock()
+    service = RequisitionService(
+        database,
+        users,
+        requisitions,
+        audit_logs,
+        notifications,
+    )
+    return service, database, requisitions, audit_logs, notifications
+
+
+def test_create_requisition_commits_and_notifies_department_manager() -> None:
+    service, database, requisitions, audit_logs, notifications = make_service(
+        Requester(user_id=3, department_id=1),
+        [2],
+    )
+
+    requisition_id = service.create_requisition(3, make_draft())
+
+    assert requisition_id == 41
+    assert database.was_committed
+    requisitions.create.assert_called_once()
+    audit_logs.record_requisition_submission.assert_called_once_with(
+        database.connection,
+        3,
+        41,
+        1,
+    )
+    notifications.notify_users.assert_called_once_with(
+        database.connection,
+        [2],
+        "Requisition 41 is awaiting approval.",
+    )
+
+
+def test_create_requisition_rejects_non_requester_without_writes() -> None:
+    service, database, requisitions, audit_logs, notifications = make_service(
+        None,
+        [],
+    )
+
+    with pytest.raises(AuthorizationError, match="active requester"):
+        service.create_requisition(12, make_draft())
+
+    assert database.was_rolled_back
+    requisitions.create.assert_not_called()
+    audit_logs.record_requisition_submission.assert_not_called()
+    notifications.notify_users.assert_not_called()
+
+
+def test_create_requisition_requires_department_manager() -> None:
+    service, database, requisitions, audit_logs, notifications = make_service(
+        Requester(user_id=5, department_id=3),
+        [],
+    )
+
+    with pytest.raises(ValidationError, match="No active manager"):
+        service.create_requisition(5, make_draft())
+
+    assert database.was_rolled_back
+    requisitions.create.assert_not_called()
+    audit_logs.record_requisition_submission.assert_not_called()
+    notifications.notify_users.assert_not_called()

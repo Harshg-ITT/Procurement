@@ -8,3 +8,11 @@ class ConfigurationError(ProcurementError):
 
 class DatabaseError(ProcurementError):
     """Raised when SQL Server access fails."""
+
+
+class AuthorizationError(ProcurementError):
+    """Raised when a user cannot perform the requested operation."""
+
+
+class ValidationError(ProcurementError):
+    """Raised when procurement data violates business rules."""

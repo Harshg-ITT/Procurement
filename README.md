@@ -26,5 +26,19 @@ Python, Microsoft SQL Server, MCP and Copilot Studio procurement application.
 - `src/procurement_poc/` - Configuration, database access and application code
 - `src/procurement_poc/database_connection.py` - Foundation connectivity command
 - `tests/` - Automated tests
-- `devtunnel/` - Local public-tunnel executable and instructions
-- `clean_code/` - Python clean-code coding guidelines
+
+## Requisition workflow foundation
+
+The requisition service currently supports requester-only submission and listing.
+Submitting a requisition stores its header and items, writes an audit entry, and
+notifies active managers in the requester's department in one SQL transaction.
+Invalid input, inactive or unauthorized requesters, and departments without an
+active manager are rejected.
+
+## Next steps
+
+The console interface is intentionally deferred. The next implementation phase
+is a Python MCP server exposing read-only procurement tools through the service
+layer, followed by authenticated and authorized write tools and the Copilot
+Studio connection. The MCP server will run on port `1010`; Dev Tunnel setup is
+local-only and is not included in this repository.
