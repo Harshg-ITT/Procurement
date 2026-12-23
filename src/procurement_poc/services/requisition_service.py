@@ -3,6 +3,7 @@ from procurement_poc.exceptions import AuthorizationError, ValidationError
 from procurement_poc.models.requisition import (
     RequisitionDraft,
     RequisitionSummary,
+    RequisitionStatus,
 )
 from procurement_poc.repositories.audit_log_repository import AuditLogRepository
 from procurement_poc.repositories.notification_repository import (
@@ -83,3 +84,56 @@ class RequisitionService:
                 connection,
                 requester.user_id,
             )
+
+    def cancel_requisition(
+        self,
+        requester_id: int,
+        requisition_id: int,
+    ) -> None:
+        with self._database.transaction() as connection:
+            requester = self._users.get_active_requester(connection, requester_id)
+            if requester is None:
+                raise AuthorizationError(
+                    "Only an active requester can cancel a requisition."
+                )
+            requisition = self._requisitions.get_for_update(
+                connection,
+                requisition_id,
+            )
+            if requisition is None:
+                raise ValidationError("The requisition does not exist.")
+            if requisition.requester_id != requester.user_id:
+                raise AuthorizationError(
+                    "A requester can only cancel their own requisitions."
+                )
+            if requisition.status is not RequisitionStatus.SUBMITTED:
+                raise ValidationError(
+                    "Only submitted requisitions can be cancelled."
+                )
+            was_cancelled = self._requisitions.update_status(
+                connection,
+                requisition_id,
+                RequisitionStatus.SUBMITTED,
+                RequisitionStatus.CANCELLED,
+            )
+            if not was_cancelled:
+                raise ValidationError(
+                    "The requisition status changed before cancellation."
+                )
+            self._audit_logs.record_action(
+                connection,
+                requester.user_id,
+                "RequisitionCancelled",
+                f"Requisition:{requisition_id}",
+                "Requester cancelled the submitted requisition.",
+            )
+            manager_ids = self._users.list_active_manager_ids(
+                connection,
+                requisition.department_id,
+            )
+            if manager_ids:
+                self._notifications.notify_users(
+                    connection,
+                    manager_ids,
+                    f"Requisition {requisition_id} was cancelled by its requester.",
+                )
