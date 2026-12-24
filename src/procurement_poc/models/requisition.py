@@ -82,3 +82,20 @@ class RequisitionSummary:
     status: RequisitionStatus
     justification: str
     submitted_at: datetime
+
+
+@dataclass(frozen=True)
+class RequisitionRecord:
+    requisition_id: int
+    requester_id: int
+    department_id: int
+    status: RequisitionStatus
+
+
+@dataclass(frozen=True)
+class RequisitionForApproval:
+    requisition_id: int
+    requester_id: int
+    requester_name: str
+    justification: str
+    submitted_at: datetime
