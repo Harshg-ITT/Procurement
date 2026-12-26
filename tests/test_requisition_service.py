@@ -5,7 +5,12 @@ from unittest.mock import Mock
 import pytest
 
 from procurement_poc.exceptions import AuthorizationError, ValidationError
-from procurement_poc.models.requisition import RequisitionDraft, RequisitionItem
+from procurement_poc.models.requisition import (
+    RequisitionDraft,
+    RequisitionItem,
+    RequisitionRecord,
+    RequisitionStatus,
+)
 from procurement_poc.models.user import Requester
 from procurement_poc.services.requisition_service import RequisitionService
 
@@ -116,4 +121,55 @@ def test_create_requisition_requires_department_manager() -> None:
     assert database.was_rolled_back
     requisitions.create.assert_not_called()
     audit_logs.record_requisition_submission.assert_not_called()
+    notifications.notify_users.assert_not_called()
+
+
+def test_requester_can_cancel_their_submitted_requisition() -> None:
+    service, database, requisitions, audit_logs, notifications = make_service(
+        Requester(user_id=3, department_id=1),
+        [2],
+    )
+    requisitions.get_for_update.return_value = RequisitionRecord(
+        requisition_id=41,
+        requester_id=3,
+        department_id=1,
+        status=RequisitionStatus.SUBMITTED,
+    )
+    requisitions.update_status.return_value = True
+
+    service.cancel_requisition(3, 41)
+
+    assert database.was_committed
+    requisitions.update_status.assert_called_once_with(
+        database.connection,
+        41,
+        RequisitionStatus.SUBMITTED,
+        RequisitionStatus.CANCELLED,
+    )
+    audit_logs.record_action.assert_called_once()
+    notifications.notify_users.assert_called_once_with(
+        database.connection,
+        [2],
+        "Requisition 41 was cancelled by its requester.",
+    )
+
+
+def test_requester_cannot_cancel_another_users_requisition() -> None:
+    service, database, requisitions, audit_logs, notifications = make_service(
+        Requester(user_id=3, department_id=1),
+        [2],
+    )
+    requisitions.get_for_update.return_value = RequisitionRecord(
+        requisition_id=41,
+        requester_id=8,
+        department_id=1,
+        status=RequisitionStatus.SUBMITTED,
+    )
+
+    with pytest.raises(AuthorizationError, match="own requisitions"):
+        service.cancel_requisition(3, 41)
+
+    assert database.was_rolled_back
+    requisitions.update_status.assert_not_called()
+    audit_logs.record_action.assert_not_called()
     notifications.notify_users.assert_not_called()

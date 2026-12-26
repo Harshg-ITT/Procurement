@@ -8,3 +8,7 @@ __pycache__/
 /clean_code/
 /devtunnel/
 /dev_tunnel/
+
+# Keep diagram sources and documentation local; commit only rendered images.
+/diagrams/*
+!/diagrams/*.png

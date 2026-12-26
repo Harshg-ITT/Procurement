@@ -94,6 +94,7 @@ Run these files in order:
 sqlcmd -S localhost -E -C -i "database/migrations/001_create_database.sql"
 sqlcmd -S localhost -E -C -i "database/migrations/002_create_schema.sql"
 sqlcmd -S localhost -E -C -i "database/migrations/003_seed_demo_data.sql"
+sqlcmd -S localhost -E -C -i "database/migrations/004_enforce_one_po_per_requisition.sql"
 ```
 
 Verify:
