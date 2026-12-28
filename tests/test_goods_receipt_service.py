@@ -6,6 +6,7 @@ from unittest.mock import Mock
 import pytest
 
 from procurement_poc.exceptions import ValidationError
+from procurement_poc.models.decimal_limits import MAX_DECIMAL_18_3
 from procurement_poc.models.goods_receipt import (
     GoodsReceiptDraft,
     GoodsReceiptItem,
@@ -164,3 +165,14 @@ def test_receipt_rejects_order_item_from_another_order() -> None:
         )
 
     receipts.create.assert_not_called()
+
+
+def test_goods_receipt_quantity_accepts_column_maximum() -> None:
+    item = GoodsReceiptItem(1001, MAX_DECIMAL_18_3)
+
+    assert item.received_quantity == MAX_DECIMAL_18_3
+
+
+def test_goods_receipt_quantity_rejects_value_above_column_maximum() -> None:
+    with pytest.raises(ValidationError, match="DECIMAL\\(18,3\\) limit"):
+        GoodsReceiptItem(1001, Decimal("999999999999999.9991"))

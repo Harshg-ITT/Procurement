@@ -52,7 +52,7 @@ def load_database_settings() -> DatabaseSettings:
         server=required_values["SQL_SERVER"],
         database=required_values["SQL_DATABASE"],
         odbc_driver=required_values["SQL_ODBC_DRIVER"],
-        trust_certificate=os.getenv("SQL_TRUST_CERTIFICATE", "yes"),
+        trust_certificate=os.getenv("SQL_TRUST_CERTIFICATE", "no"),
     )
 
 

@@ -4,6 +4,7 @@ from decimal import Decimal
 from enum import StrEnum
 
 from procurement_poc.exceptions import ValidationError
+from procurement_poc.models.decimal_limits import MAX_DECIMAL_18_2
 
 MAX_UNIT_PRICE_DECIMAL_PLACES = 2
 
@@ -44,6 +45,10 @@ class PurchaseOrderItemPrice:
             raise ValidationError("Unit price must be a finite decimal value.")
         if self.unit_price < 0:
             raise ValidationError("Unit price cannot be negative.")
+        if self.unit_price > MAX_DECIMAL_18_2:
+            raise ValidationError(
+                "Unit price cannot exceed the SQL Server DECIMAL(18,2) limit."
+            )
         if -self.unit_price.as_tuple().exponent > MAX_UNIT_PRICE_DECIMAL_PLACES:
             raise ValidationError("Unit price cannot have more than 2 decimals.")
 

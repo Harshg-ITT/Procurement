@@ -5,6 +5,10 @@ from unittest.mock import Mock
 import pytest
 
 from procurement_poc.exceptions import ValidationError
+from procurement_poc.models.decimal_limits import (
+    MAX_DECIMAL_18_2,
+    MAX_DECIMAL_18_3,
+)
 from procurement_poc.models.purchase_order import (
     PurchaseOrderDraft,
     PurchaseOrderItemPrice,
@@ -203,3 +207,39 @@ def test_cancel_order_is_blocked_after_receipt_exists() -> None:
     orders.update_status.assert_not_called()
     audit_logs.record_action.assert_not_called()
     notifications.notify_users.assert_not_called()
+
+
+def test_purchase_order_unit_price_accepts_column_maximum() -> None:
+    price = PurchaseOrderItemPrice(101, MAX_DECIMAL_18_2)
+
+    assert price.unit_price == MAX_DECIMAL_18_2
+
+
+def test_purchase_order_unit_price_rejects_value_above_column_maximum() -> None:
+    with pytest.raises(ValidationError, match="DECIMAL\\(18,2\\) limit"):
+        PurchaseOrderItemPrice(101, Decimal("10000000000000000.00"))
+
+
+def test_purchase_order_rejects_line_total_above_decimal_column_limit() -> None:
+    service, database, orders, _, _, _ = make_service()
+    orders.list_requisition_items.return_value = [
+        RequisitionOrderLine(
+            requisition_item_id=101,
+            item_name="Laptop",
+            quantity=MAX_DECIMAL_18_3,
+            estimated_unit_price=Decimal("1"),
+        ),
+    ]
+
+    with pytest.raises(ValidationError, match="line total"):
+        service.create_purchase_order(
+            6,
+            41,
+            PurchaseOrderDraft(
+                supplier_id=5,
+                item_prices=(PurchaseOrderItemPrice(101, Decimal("11")),),
+            ),
+        )
+
+    assert database.was_rolled_back
+    orders.create.assert_not_called()

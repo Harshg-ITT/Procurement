@@ -3,6 +3,7 @@ from datetime import date
 from decimal import Decimal
 
 from procurement_poc.exceptions import ValidationError
+from procurement_poc.models.decimal_limits import MAX_DECIMAL_18_3
 
 MAX_RECEIVED_QUANTITY_DECIMAL_PLACES = 3
 
@@ -22,6 +23,11 @@ class GoodsReceiptItem:
             raise ValidationError("Received quantity must be a finite decimal value.")
         if self.received_quantity <= 0:
             raise ValidationError("Received quantity must be greater than zero.")
+        if self.received_quantity > MAX_DECIMAL_18_3:
+            raise ValidationError(
+                "Received quantity cannot exceed the SQL Server "
+                "DECIMAL(18,3) limit."
+            )
         decimal_places = -self.received_quantity.as_tuple().exponent
         if decimal_places > MAX_RECEIVED_QUANTITY_DECIMAL_PLACES:
             raise ValidationError(

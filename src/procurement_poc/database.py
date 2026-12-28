@@ -26,6 +26,11 @@ class DatabaseConnection:
 
         try:
             yield connection
+        except pyodbc.Error as exc:
+            raise DatabaseError(
+                f"Database operation failed for "
+                f"{self._settings.database}."
+            ) from exc
         finally:
             connection.close()
 

@@ -76,6 +76,15 @@ parent is deleted.
 ### Demo users
 
 All demo accounts use password `Demo@123`.
+Their seeded hashes use a per-user random salt and scrypt (N=16384, r=8,
+p=1). The binary value is version byte `01`, 16 salt bytes, and 32 derived
+key bytes. No application login currently verifies these hashes; keep demo
+credentials out of production and use a supported password-hashing library
+before adding authentication.
+
+The Human Resources requester intentionally has no department manager. This
+seed case exercises the validation that prevents submitting a requisition
+when no active approver is assigned.
 
 | Email | Role |
 |---|---|
@@ -93,6 +102,7 @@ Run these files in order:
 ```powershell
 sqlcmd -S localhost -E -C -i "database/migrations/001_create_database.sql"
 sqlcmd -S localhost -E -C -i "database/migrations/002_create_schema.sql"
+sqlcmd -S localhost -E -C -i "database/migrations/005_widen_password_hash.sql"
 sqlcmd -S localhost -E -C -i "database/migrations/003_seed_demo_data.sql"
 sqlcmd -S localhost -E -C -i "database/migrations/004_enforce_one_po_per_requisition.sql"
 ```

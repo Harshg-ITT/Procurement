@@ -173,3 +173,29 @@ def test_requester_cannot_cancel_another_users_requisition() -> None:
     requisitions.update_status.assert_not_called()
     audit_logs.record_action.assert_not_called()
     notifications.notify_users.assert_not_called()
+
+
+def test_requester_can_list_their_requisitions() -> None:
+    service, database, requisitions, _, _ = make_service(
+        Requester(user_id=3, department_id=1),
+        [2],
+    )
+    expected = [Mock()]
+    requisitions.list_by_requester.return_value = expected
+
+    result = service.list_my_requisitions(3)
+
+    assert result == expected
+    requisitions.list_by_requester.assert_called_once_with(
+        database.connection,
+        3,
+    )
+
+
+def test_non_requester_cannot_list_requisitions() -> None:
+    service, _, requisitions, _, _ = make_service(None, [])
+
+    with pytest.raises(AuthorizationError, match="active requester"):
+        service.list_my_requisitions(99)
+
+    requisitions.list_by_requester.assert_not_called()

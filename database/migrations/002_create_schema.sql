@@ -5,6 +5,10 @@ GO
 SET QUOTED_IDENTIFIER ON;
 GO
 
+SET XACT_ABORT ON;
+BEGIN TRY
+    BEGIN TRANSACTION;
+
 IF OBJECT_ID(N'dbo.Approvals', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.Departments (
@@ -29,7 +33,7 @@ BEGIN
         FullName NVARCHAR(150) NOT NULL,
         Email NVARCHAR(250) NOT NULL
             CONSTRAINT UQ_Users_Email UNIQUE,
-        PasswordHash VARBINARY(32) NOT NULL,
+        PasswordHash VARBINARY(255) NOT NULL,
         DepartmentId INT NOT NULL,
         RoleId INT NOT NULL,
         IsActive BIT NOT NULL
@@ -211,4 +215,11 @@ BEGIN
     CREATE INDEX IX_GoodsReceipts_PurchaseOrder ON dbo.GoodsReceipts (PurchaseOrderId);
     CREATE INDEX IX_AuditLogs_ActionAt ON dbo.AuditLogs (ActionAt DESC);
 END;
+    COMMIT TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0
+        ROLLBACK TRANSACTION;
+    THROW;
+END CATCH;
 GO

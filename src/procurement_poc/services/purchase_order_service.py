@@ -1,9 +1,10 @@
-from decimal import Decimal
+from decimal import Decimal, localcontext
 
 import pyodbc
 
 from procurement_poc.database import DatabaseConnection
 from procurement_poc.exceptions import AuthorizationError, ValidationError
+from procurement_poc.models.decimal_limits import MAX_DECIMAL_18_2
 from procurement_poc.models.purchase_order import (
     PurchaseOrderDraft,
     PurchaseOrderRecord,
@@ -220,6 +221,17 @@ class PurchaseOrderService:
                 "Final prices must be supplied for every requisition item and "
                 "no other items."
             )
+        with localcontext() as context:
+            context.prec = 40
+            for line in lines:
+                if (
+                    line.quantity * prices[line.requisition_item_id]
+                    > MAX_DECIMAL_18_2
+                ):
+                    raise ValidationError(
+                        "A purchase order line total cannot exceed the "
+                        "SQL Server DECIMAL(18,2) limit."
+                    )
         return prices
 
     def _update_status(

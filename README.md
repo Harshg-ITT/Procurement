@@ -44,7 +44,12 @@ application.
 The server exposes 13 workflow tools for requisitions, manager approvals,
 purchase orders and goods receipts. It uses configured demo identities and
 checks each operation against the corresponding requester, manager or
-procurement-officer role. It does not accept a caller-supplied user identity.
+procurement-officer role. The API key authenticates the MCP connection; it
+does not identify the signed-in Copilot user. Every call uses the configured
+demo actor for that role, and callers cannot supply an actor ID. This is
+demo-only identity mapping, not per-employee authentication. A production
+deployment must validate the signed-in user's token and map its verified
+identity to an active database user before enabling user-specific actions.
 
 Start the server from the repository root:
 
@@ -83,6 +88,8 @@ Do not repeat `create` or `port create` when restarting the host. Configure
 the Copilot Studio MCP connection with the tunnel HTTPS URL ending in `/mcp`
 and the `X-API-Key` header. The tunnel port allows anonymous network access,
 so keep the API key private and share the endpoint only with trusted testers.
+`SQL_TRUST_CERTIFICATE` defaults to `no`; set it to `yes` in `.env` only for
+local SQL Server certificates that are not trusted by the machine.
 
 Suggested end-to-end sequence:
 

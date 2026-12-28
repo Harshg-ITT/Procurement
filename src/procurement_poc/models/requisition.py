@@ -4,6 +4,10 @@ from decimal import Decimal
 from enum import StrEnum
 
 from procurement_poc.exceptions import ValidationError
+from procurement_poc.models.decimal_limits import (
+    MAX_DECIMAL_18_2,
+    MAX_DECIMAL_18_3,
+)
 
 MAX_ITEM_NAME_LENGTH = 200
 MAX_JUSTIFICATION_LENGTH = 1000
@@ -36,6 +40,10 @@ class RequisitionItem:
             raise ValidationError("Quantity must be a finite decimal value.")
         if self.quantity <= 0:
             raise ValidationError("Quantity must be greater than zero.")
+        if self.quantity > MAX_DECIMAL_18_3:
+            raise ValidationError(
+                "Quantity cannot exceed the SQL Server DECIMAL(18,3) limit."
+            )
         if self._decimal_places(self.quantity) > MAX_QUANTITY_DECIMAL_PLACES:
             raise ValidationError("Quantity cannot have more than 3 decimal places.")
         if (
@@ -45,6 +53,11 @@ class RequisitionItem:
             raise ValidationError("Estimated unit price must be a finite decimal value.")
         if self.estimated_unit_price < 0:
             raise ValidationError("Estimated unit price cannot be negative.")
+        if self.estimated_unit_price > MAX_DECIMAL_18_2:
+            raise ValidationError(
+                "Estimated unit price cannot exceed the SQL Server "
+                "DECIMAL(18,2) limit."
+            )
         if self._decimal_places(self.estimated_unit_price) > MAX_PRICE_DECIMAL_PLACES:
             raise ValidationError("Estimated unit price cannot have more than 2 decimals.")
         object.__setattr__(self, "item_name", normalized_name)
