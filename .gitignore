@@ -1,0 +1,20 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+*.log
+*.egg-info/
+/clean_code/
+/devtunnel/
+/dev_tunnel/
+
+# Keep diagram sources and documentation local; commit only rendered images.
+/diagrams/*
+!/diagrams/*.png
+
+# Local project guide; not for version control.
+/Procurement_Project_Guide.pdf
+
+# Personal API keys. Never commit.
+procurement_api_keys*

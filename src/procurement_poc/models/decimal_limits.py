@@ -1,0 +1,4 @@
+from decimal import Decimal
+
+MAX_DECIMAL_18_3 = Decimal("999999999999999.999")
+MAX_DECIMAL_18_2 = Decimal("9999999999999999.99")
