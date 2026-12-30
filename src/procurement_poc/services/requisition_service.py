@@ -1,6 +1,7 @@
-from procurement_poc.database import DatabaseConnection
-from procurement_poc.exceptions import AuthorizationError, ValidationError
+from procurement_poc.core.exceptions import AuthorizationError, ValidationError
+from procurement_poc.database.connection import DatabaseConnection
 from procurement_poc.models.requisition import (
+    RequisitionDetails,
     RequisitionDraft,
     RequisitionSummary,
     RequisitionStatus,
@@ -9,10 +10,14 @@ from procurement_poc.repositories.audit_log_repository import AuditLogRepository
 from procurement_poc.repositories.notification_repository import (
     NotificationRepository,
 )
+from procurement_poc.repositories.purchase_order_repository import (
+    PurchaseOrderRepository,
+)
 from procurement_poc.repositories.requisition_repository import (
     RequisitionRepository,
 )
 from procurement_poc.repositories.user_repository import UserRepository
+from procurement_poc.services.approval_email_service import ApprovalEmailService
 
 
 class RequisitionService:
@@ -21,14 +26,18 @@ class RequisitionService:
         database: DatabaseConnection,
         users: UserRepository,
         requisitions: RequisitionRepository,
+        purchase_orders: PurchaseOrderRepository,
         audit_logs: AuditLogRepository,
         notifications: NotificationRepository,
+        emails: ApprovalEmailService | None = None,
     ) -> None:
         self._database = database
         self._users = users
         self._requisitions = requisitions
+        self._purchase_orders = purchase_orders
         self._audit_logs = audit_logs
         self._notifications = notifications
+        self._emails = emails
 
     def create_requisition(
         self,
@@ -68,7 +77,9 @@ class RequisitionService:
                 manager_ids,
                 f"Requisition {requisition_id} is awaiting approval.",
             )
-            return requisition_id
+        if self._emails is not None:
+            self._emails.request_approval(requisition_id)
+        return requisition_id
 
     def list_my_requisitions(
         self,
@@ -83,6 +94,45 @@ class RequisitionService:
             return self._requisitions.list_by_requester(
                 connection,
                 requester.user_id,
+            )
+
+    def get_my_requisition(
+        self,
+        requester_id: int,
+        requisition_id: int,
+    ) -> RequisitionDetails:
+        with self._database.connect() as connection:
+            requester = self._users.get_active_requester(connection, requester_id)
+            if requester is None:
+                raise AuthorizationError(
+                    "Only an active requester can view their requisitions."
+                )
+            summary = self._requisitions.get_for_requester(
+                connection,
+                requester.user_id,
+                requisition_id,
+            )
+            if summary is None:
+                # Do not reveal whether another user's requisition exists.
+                raise ValidationError(
+                    f"You have no requisition with ID {requisition_id}."
+                )
+            items = self._purchase_orders.list_requisition_items(
+                connection,
+                requisition_id,
+            )
+            order = (
+                None
+                if summary.purchase_order_id is None
+                else self._purchase_orders.get_details(
+                    connection,
+                    summary.purchase_order_id,
+                )
+            )
+            return RequisitionDetails(
+                summary=summary,
+                items=tuple(items),
+                order_items=() if order is None else order.items,
             )
 
     def cancel_requisition(

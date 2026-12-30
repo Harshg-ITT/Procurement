@@ -5,6 +5,7 @@ import pyodbc
 from procurement_poc.models.purchase_order import (
     PurchaseOrderDetails,
     PurchaseOrderItemSummary,
+    PurchaseOrderListEntry,
     PurchaseOrderRecord,
     PurchaseOrderStatus,
     PurchaseOrderSummary,
@@ -15,6 +16,37 @@ from procurement_poc.models.requisition import RequisitionStatus
 
 
 class PurchaseOrderRepository:
+    def list_all(
+        self,
+        connection: pyodbc.Connection,
+    ) -> list[PurchaseOrderListEntry]:
+        cursor = connection.cursor()
+        cursor.execute(
+            """
+            SELECT Orders.PurchaseOrderId,
+                   Orders.PurchaseOrderNumber,
+                   Orders.RequisitionId,
+                   Suppliers.SupplierName,
+                   Orders.Status
+            FROM dbo.PurchaseOrders AS Orders
+            INNER JOIN dbo.Suppliers AS Suppliers
+                ON Suppliers.SupplierId = Orders.SupplierId
+            ORDER BY Orders.PurchaseOrderId DESC
+            """
+        )
+        orders = [
+            PurchaseOrderListEntry(
+                purchase_order_id=row[0],
+                order_number=row[1],
+                requisition_id=row[2],
+                supplier_name=row[3],
+                status=PurchaseOrderStatus(row[4]),
+            )
+            for row in cursor.fetchall()
+        ]
+        cursor.close()
+        return orders
+
     def get_details(
         self,
         connection: pyodbc.Connection,

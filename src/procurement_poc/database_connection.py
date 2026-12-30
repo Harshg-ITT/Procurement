@@ -1,7 +1,7 @@
-from procurement_poc.config import load_database_settings
-from procurement_poc.database import DatabaseConnection
-from procurement_poc.database_probe import DatabaseProbe
-from procurement_poc.exceptions import ProcurementError
+from procurement_poc.core.config import load_database_settings
+from procurement_poc.core.exceptions import ProcurementError
+from procurement_poc.database.connection import DatabaseConnection
+from procurement_poc.database.probe import DatabaseProbe
 
 
 def main() -> int:

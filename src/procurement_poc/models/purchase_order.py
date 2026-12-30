@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
 
-from procurement_poc.exceptions import ValidationError
+from procurement_poc.core.exceptions import ValidationError
 from procurement_poc.models.decimal_limits import MAX_DECIMAL_18_2
 
 MAX_UNIT_PRICE_DECIMAL_PLACES = 2
@@ -31,6 +31,7 @@ class RequisitionForProcurement:
     requester_name: str
     justification: str
     approved_at: datetime
+    items: tuple[RequisitionOrderLine, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -89,6 +90,15 @@ class PurchaseOrderSummary:
     order_number: str
     requisition_id: int
     supplier_id: int
+    status: PurchaseOrderStatus
+
+
+@dataclass(frozen=True)
+class PurchaseOrderListEntry:
+    purchase_order_id: int
+    order_number: str
+    requisition_id: int
+    supplier_name: str
     status: PurchaseOrderStatus
 
 

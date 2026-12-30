@@ -2,8 +2,8 @@ from decimal import Decimal, localcontext
 
 import pyodbc
 
-from procurement_poc.database import DatabaseConnection
-from procurement_poc.exceptions import AuthorizationError, ValidationError
+from procurement_poc.core.exceptions import AuthorizationError, ValidationError
+from procurement_poc.database.connection import DatabaseConnection
 from procurement_poc.models.decimal_limits import MAX_DECIMAL_18_2
 from procurement_poc.models.purchase_order import (
     PurchaseOrderDraft,

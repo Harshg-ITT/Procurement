@@ -4,30 +4,23 @@ from procurement_poc.models.user import (
     MANAGER_ROLE,
     PROCUREMENT_OFFICER_ROLE,
     REQUESTER_ROLE,
+    ManagerContact,
     Requester,
 )
 
 
 class UserRepository:
-    def get_active_user_id_by_email_and_role(
+    def get_user_id_by_email(
         self,
         connection: pyodbc.Connection,
         email: str,
-        role_name: str,
+        active_only: bool = False,
     ) -> int | None:
+        query = "SELECT UserId FROM dbo.Users WHERE Email = ?"
+        if active_only:
+            query += " AND IsActive = 1"
         cursor = connection.cursor()
-        cursor.execute(
-            """
-            SELECT Users.UserId
-            FROM dbo.Users AS Users
-            INNER JOIN dbo.Roles AS Roles ON Roles.RoleId = Users.RoleId
-            WHERE Users.Email = ?
-              AND Users.IsActive = 1
-              AND Roles.RoleName = ?
-            """,
-            email,
-            role_name,
-        )
+        cursor.execute(query, email)
         row = cursor.fetchone()
         cursor.close()
         return None if row is None else row[0]
@@ -78,6 +71,32 @@ class UserRepository:
         manager_ids = [row[0] for row in cursor.fetchall()]
         cursor.close()
         return manager_ids
+
+    def list_active_manager_contacts(
+        self,
+        connection: pyodbc.Connection,
+        department_id: int,
+    ) -> list[ManagerContact]:
+        cursor = connection.cursor()
+        cursor.execute(
+            """
+            SELECT Users.UserId, Users.FullName, Users.Email
+            FROM dbo.Users AS Users
+            INNER JOIN dbo.Roles AS Roles ON Roles.RoleId = Users.RoleId
+            WHERE Users.DepartmentId = ?
+              AND Users.IsActive = 1
+              AND Roles.RoleName = ?
+            ORDER BY Users.UserId
+            """,
+            department_id,
+            MANAGER_ROLE,
+        )
+        contacts = [
+            ManagerContact(user_id=row[0], full_name=row[1], email=row[2])
+            for row in cursor.fetchall()
+        ]
+        cursor.close()
+        return contacts
 
     def is_active_manager_for_department(
         self,

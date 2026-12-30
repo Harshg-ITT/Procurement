@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from procurement_poc.exceptions import ValidationError
+from procurement_poc.core.exceptions import ValidationError
 from procurement_poc.models.decimal_limits import MAX_DECIMAL_18_3
 
 MAX_RECEIVED_QUANTITY_DECIMAL_PLACES = 3

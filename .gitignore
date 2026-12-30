@@ -12,3 +12,9 @@ __pycache__/
 # Keep diagram sources and documentation local; commit only rendered images.
 /diagrams/*
 !/diagrams/*.png
+
+# Local project guide; not for version control.
+/Procurement_Project_Guide.pdf
+
+# Personal API keys. Never commit.
+procurement_api_keys*

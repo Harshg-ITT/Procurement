@@ -1,10 +1,13 @@
+from dataclasses import replace
+
 import pyodbc
 
-from procurement_poc.database import DatabaseConnection
-from procurement_poc.exceptions import AuthorizationError, ValidationError
+from procurement_poc.core.exceptions import AuthorizationError, ValidationError
+from procurement_poc.database.connection import DatabaseConnection
 from procurement_poc.models.approval import ApprovalDecision, ApprovalDraft
 from procurement_poc.models.requisition import (
     RequisitionForApproval,
+    RequisitionReview,
     RequisitionStatus,
 )
 from procurement_poc.repositories.approval_repository import ApprovalRepository
@@ -12,10 +15,14 @@ from procurement_poc.repositories.audit_log_repository import AuditLogRepository
 from procurement_poc.repositories.notification_repository import (
     NotificationRepository,
 )
+from procurement_poc.repositories.purchase_order_repository import (
+    PurchaseOrderRepository,
+)
 from procurement_poc.repositories.requisition_repository import (
     RequisitionRepository,
 )
 from procurement_poc.repositories.user_repository import UserRepository
+from procurement_poc.services.approval_email_service import ApprovalEmailService
 
 
 class RequisitionApprovalService:
@@ -25,15 +32,19 @@ class RequisitionApprovalService:
         users: UserRepository,
         requisitions: RequisitionRepository,
         approvals: ApprovalRepository,
+        purchase_orders: PurchaseOrderRepository,
         audit_logs: AuditLogRepository,
         notifications: NotificationRepository,
+        emails: ApprovalEmailService | None = None,
     ) -> None:
         self._database = database
         self._users = users
         self._requisitions = requisitions
         self._approvals = approvals
+        self._purchase_orders = purchase_orders
         self._audit_logs = audit_logs
         self._notifications = notifications
+        self._emails = emails
 
     def list_pending(self, manager_id: int) -> list[RequisitionForApproval]:
         with self._database.connect() as connection:
@@ -45,10 +56,46 @@ class RequisitionApprovalService:
                 raise AuthorizationError(
                     "Only an active manager can view pending requisitions."
                 )
-            return self._requisitions.list_pending_for_department(
+            pending = self._requisitions.list_pending_for_department(
                 connection,
                 department_id,
             )
+            return [
+                replace(
+                    requisition,
+                    items=tuple(
+                        self._purchase_orders.list_requisition_items(
+                            connection,
+                            requisition.requisition_id,
+                        )
+                    ),
+                )
+                for requisition in pending
+            ]
+
+    def get_review(
+        self,
+        manager_id: int,
+        requisition_id: int,
+    ) -> RequisitionReview:
+        with self._database.connect() as connection:
+            review = self._requisitions.get_review(connection, requisition_id)
+            if review is None:
+                raise ValidationError("The requisition does not exist.")
+            if not self._users.is_active_manager_for_department(
+                connection,
+                manager_id,
+                review.department_id,
+            ):
+                raise AuthorizationError(
+                    "Only an active manager in the requester's department "
+                    "can review this requisition."
+                )
+            items = self._purchase_orders.list_requisition_items(
+                connection,
+                requisition_id,
+            )
+            return replace(review, items=tuple(items))
 
     def decide(
         self,
@@ -102,6 +149,8 @@ class RequisitionApprovalService:
                 requisition_id,
                 draft.decision,
             )
+        if self._emails is not None:
+            self._emails.announce_decision(requisition_id)
 
     @staticmethod
     def _require_submitted(status: RequisitionStatus) -> None:

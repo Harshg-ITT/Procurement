@@ -1,5 +1,5 @@
-from procurement_poc.database import DatabaseConnection
-from procurement_poc.exceptions import AuthorizationError, ValidationError
+from procurement_poc.core.exceptions import AuthorizationError, ValidationError
+from procurement_poc.database.connection import DatabaseConnection
 from procurement_poc.models.goods_receipt import (
     GoodsReceiptDraft,
     PurchaseOrderLineBalance,

@@ -3,10 +3,15 @@ from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
 
-from procurement_poc.exceptions import ValidationError
+from procurement_poc.core.exceptions import ValidationError
 from procurement_poc.models.decimal_limits import (
     MAX_DECIMAL_18_2,
     MAX_DECIMAL_18_3,
+)
+from procurement_poc.models.purchase_order import (
+    PurchaseOrderItemSummary,
+    PurchaseOrderStatus,
+    RequisitionOrderLine,
 )
 
 MAX_ITEM_NAME_LENGTH = 200
@@ -95,6 +100,28 @@ class RequisitionSummary:
     status: RequisitionStatus
     justification: str
     submitted_at: datetime
+    decision_comment: str | None = None
+    purchase_order_id: int | None = None
+    purchase_order_number: str | None = None
+    purchase_order_status: PurchaseOrderStatus | None = None
+
+    @property
+    def stage(self) -> str:
+        """Describe overall progress, from submission to delivery."""
+        if self.purchase_order_status is not None:
+            return f"Purchase Order {self.purchase_order_status.value}"
+        if self.status is RequisitionStatus.SUBMITTED:
+            return "Submitted - Awaiting Manager Approval"
+        if self.status is RequisitionStatus.APPROVED:
+            return "Approved - Awaiting Purchase Order"
+        return self.status.value
+
+
+@dataclass(frozen=True)
+class RequisitionDetails:
+    summary: RequisitionSummary
+    items: tuple[RequisitionOrderLine, ...]
+    order_items: tuple[PurchaseOrderItemSummary, ...]
 
 
 @dataclass(frozen=True)
@@ -106,9 +133,22 @@ class RequisitionRecord:
 
 
 @dataclass(frozen=True)
+class RequisitionReview:
+    requisition_id: int
+    department_id: int
+    status: RequisitionStatus
+    justification: str
+    requester_name: str
+    requester_email: str
+    decision_comment: str | None = None
+    items: tuple[RequisitionOrderLine, ...] = ()
+
+
+@dataclass(frozen=True)
 class RequisitionForApproval:
     requisition_id: int
     requester_id: int
     requester_name: str
     justification: str
     submitted_at: datetime
+    items: tuple[RequisitionOrderLine, ...] = ()

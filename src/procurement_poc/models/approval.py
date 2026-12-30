@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from procurement_poc.exceptions import ValidationError
+from procurement_poc.core.exceptions import ValidationError
 
 MAX_APPROVAL_COMMENT_LENGTH = 1000
 
